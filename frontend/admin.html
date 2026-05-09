@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iris - Admin Graph</title>
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+      :root {
+        --bg: #111217;
+        --panel: rgba(29, 31, 40, 0.78);
+        --panel-strong: rgba(22, 24, 32, 0.92);
+        --line: rgba(151, 163, 196, 0.3);
+        --line-active: rgba(121, 219, 190, 0.86);
+        --text: #e6e8ef;
+        --muted: #8f96aa;
+        --quiet: #5f6678;
+        --accent: #79dbbe;
+        --accent-soft: rgba(121, 219, 190, 0.15);
+        --danger: #ff7070;
+        --node: #7c8aa5;
+        --node-user: #79dbbe;
+        --shadow: 0 28px 70px rgba(0, 0, 0, 0.42);
+      }
+
+      body {
+        width: 100vw;
+        min-height: 100vh;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 50% 50%, rgba(121, 219, 190, 0.1), transparent 26%),
+          radial-gradient(circle at 25% 18%, rgba(141, 157, 205, 0.11), transparent 24%),
+          var(--bg);
+        color: var(--text);
+        font-family: Inter, "Segoe UI", system-ui, sans-serif;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background-image: radial-gradient(rgba(184, 192, 216, 0.13) 1px, transparent 1px);
+        background-size: 22px 22px;
+        mask-image: radial-gradient(circle at 50% 50%, black, transparent 78%);
+      }
+
+      #app {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+      }
+
+      .topbar {
+        position: fixed;
+        top: 18px;
+        left: 20px;
+        right: 20px;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        pointer-events: none;
+      }
+
+      .brand,
+      .toolbar,
+      .details {
+        background: var(--panel);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        backdrop-filter: blur(18px) saturate(1.25);
+        -webkit-backdrop-filter: blur(18px) saturate(1.25);
+      }
+
+      .brand {
+        min-width: 240px;
+        border-radius: 8px;
+        padding: 12px 14px;
+        pointer-events: auto;
+      }
+
+      .brand h1 {
+        font-size: 14px;
+        font-weight: 650;
+        letter-spacing: 0;
+        color: #f7f9fc;
+      }
+
+      .brand p {
+        margin-top: 5px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .toolbar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 8px;
+        padding: 8px;
+        pointer-events: auto;
+      }
+
+      .btn {
+        height: 34px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 560;
+        padding: 0 12px;
+        cursor: pointer;
+      }
+
+      .btn:hover {
+        border-color: rgba(255, 255, 255, 0.2);
+        background: rgba(255, 255, 255, 0.08);
+      }
+
+      .btn-danger {
+        color: #ffc2c2;
+        border-color: rgba(255, 112, 112, 0.26);
+      }
+
+      .btn-danger:hover {
+        color: #fff;
+        background: rgba(255, 112, 112, 0.16);
+      }
+
+      .status {
+        min-width: 128px;
+        color: var(--quiet);
+        font-size: 12px;
+        text-align: right;
+      }
+
+      .status.ok { color: var(--accent); }
+      .status.err { color: var(--danger); }
+
+      #graph-wrap {
+        position: fixed;
+        inset: 0;
+      }
+
+      #graph {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+
+      .link {
+        stroke: var(--line);
+        stroke-width: 1.15;
+      }
+
+      .link.active {
+        stroke: var(--line-active);
+        stroke-width: 1.8;
+      }
+
+      .node-hit {
+        cursor: pointer;
+        fill: transparent;
+      }
+
+      .node-core {
+        fill: var(--node);
+        stroke: rgba(255, 255, 255, 0.76);
+        stroke-width: 1.1;
+        filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+        transition: r 0.16s ease, fill 0.16s ease, stroke 0.16s ease;
+      }
+
+      .node-ring {
+        fill: none;
+        stroke: rgba(255, 255, 255, 0.18);
+        stroke-width: 1;
+        opacity: 0;
+        transition: opacity 0.16s ease;
+      }
+
+      .node-group:hover .node-core,
+      .node-group.selected .node-core {
+        fill: var(--accent);
+        stroke: rgba(255, 255, 255, 0.95);
+      }
+
+      .node-group:hover .node-ring,
+      .node-group.selected .node-ring {
+        opacity: 1;
+      }
+
+      .user-node .node-core {
+        fill: var(--node-user);
+        stroke-width: 1.5;
+      }
+
+      .node-label {
+        fill: rgba(232, 236, 246, 0.86);
+        font-size: 13px;
+        font-weight: 560;
+        paint-order: stroke;
+        stroke: rgba(17, 18, 23, 0.82);
+        stroke-width: 5px;
+        stroke-linejoin: round;
+        pointer-events: none;
+      }
+
+      .user-node .node-label {
+        font-size: 15px;
+        font-weight: 720;
+        fill: #f8fffc;
+      }
+
+      .graph-empty {
+        position: fixed;
+        left: 50%;
+        top: calc(50% + 76px);
+        transform: translateX(-50%);
+        color: var(--muted);
+        font-size: 13px;
+        pointer-events: none;
+      }
+
+      .details {
+        position: fixed;
+        top: 94px;
+        right: 20px;
+        z-index: 20;
+        width: min(360px, calc(100vw - 40px));
+        max-height: calc(100vh - 118px);
+        overflow: auto;
+        border-radius: 8px;
+        padding: 18px;
+      }
+
+      .details.hidden { display: none; }
+
+      .details-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 16px;
+      }
+
+      .details h2 {
+        font-size: 20px;
+        font-weight: 720;
+        letter-spacing: 0;
+        color: #fff;
+      }
+
+      .details .sub {
+        margin-top: 4px;
+        color: var(--muted);
+        font-size: 12px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      .close-btn {
+        width: 28px;
+        height: 28px;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.04);
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      .close-btn:hover { color: var(--text); }
+
+      .section {
+        padding: 13px 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .section:first-of-type { border-top: 0; padding-top: 0; }
+
+      .label {
+        margin-bottom: 6px;
+        color: var(--quiet);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .value {
+        color: #dfe4ee;
+        font-size: 14px;
+        line-height: 1.48;
+      }
+
+      .tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .tag {
+        border: 1px solid rgba(121, 219, 190, 0.2);
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: #c9fff0;
+        font-size: 12px;
+        padding: 4px 8px;
+      }
+
+      .profile-link {
+        color: var(--accent);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+
+      .profile-link:hover { text-decoration: underline; }
+
+      .mini-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 14px;
+      }
+
+      .legend {
+        position: fixed;
+        left: 20px;
+        bottom: 18px;
+        z-index: 20;
+        color: var(--quiet);
+        font-size: 12px;
+        line-height: 1.8;
+        pointer-events: none;
+      }
+
+      .legend strong {
+        color: var(--muted);
+        font-weight: 600;
+      }
+
+      @media (max-width: 760px) {
+        .topbar {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .toolbar {
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .status { display: none; }
+
+        .details {
+          left: 12px;
+          right: 12px;
+          top: auto;
+          bottom: 12px;
+          width: auto;
+          max-height: 42vh;
+        }
+
+        .brand { min-width: 0; width: 100%; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="topbar">
+        <div class="brand">
+          <h1>Iris Graph</h1>
+          <p><span id="people-count">0</span> people linked to you · <span id="last-updated">loading</span></p>
+        </div>
+        <div class="toolbar">
+          <button class="btn" id="refresh-btn" type="button">Refresh</button>
+          <button class="btn btn-danger" id="reset-btn" type="button">Reset people</button>
+          <span class="status" id="status"></span>
+        </div>
+      </div>
+
+      <div id="graph-wrap">
+        <svg id="graph" role="img" aria-label="Iris knowledge graph"></svg>
+      </div>
+
+      <p class="graph-empty" id="graph-empty">New people will appear as nodes linked to you.</p>
+
+      <aside class="details hidden" id="details" aria-live="polite">
+        <div class="details-head">
+          <div>
+            <h2 id="details-title"></h2>
+            <p class="sub" id="details-subtitle"></p>
+          </div>
+          <button class="close-btn" id="close-details" type="button" aria-label="Close details">x</button>
+        </div>
+        <div id="details-body"></div>
+      </aside>
+
+      <div class="legend">
+        <strong>Graph view</strong><br />
+        Center node is you. Every person is linked back to you.
+      </div>
+    </div>
+
+    <script>
+      const API = "http://localhost:8000";
+      const USER_ID = "__user__";
+      const USER_NODE = {
+        id: USER_ID,
+        type: "user",
+        display_name: "You",
+        notes: "Center of the Iris graph",
+      };
+
+      let currentKg = { people: {} };
+      let selectedId = USER_ID;
+
+      const graph = document.getElementById("graph");
+      const details = document.getElementById("details");
+      const detailsTitle = document.getElementById("details-title");
+      const detailsSubtitle = document.getElementById("details-subtitle");
+      const detailsBody = document.getElementById("details-body");
+      const graphEmpty = document.getElementById("graph-empty");
+
+      document.getElementById("refresh-btn").addEventListener("click", load);
+      document.getElementById("reset-btn").addEventListener("click", resetAll);
+      document.getElementById("close-details").addEventListener("click", () => details.classList.add("hidden"));
+      window.addEventListener("resize", () => renderGraph(currentKg));
+
+      async function load() {
+        try {
+          const res = await fetch(`${API}/knowledge-graph`);
+          if (!res.ok) throw new Error(await res.text());
+          currentKg = await res.json();
+          render(currentKg);
+          document.getElementById("last-updated").textContent =
+            "updated " + new Date().toLocaleTimeString();
+        } catch (e) {
+          setStatus("Backend unreachable", true);
+        }
+      }
+
+      function render(kg) {
+        const people = kg.people || {};
+        document.getElementById("people-count").textContent = Object.keys(people).length;
+        graphEmpty.style.display = Object.keys(people).length ? "none" : "block";
+        renderGraph(kg);
+
+        if (!selectedId || selectedId === USER_ID) {
+          selectNode(USER_ID);
+        } else if (people[selectedId]) {
+          selectNode(selectedId);
+        } else {
+          selectNode(USER_ID);
+        }
+      }
+
+      function renderGraph(kg) {
+        const people = kg.people || {};
+        const ids = Object.keys(people);
+        const width = graph.clientWidth || window.innerWidth;
+        const height = graph.clientHeight || window.innerHeight;
+        const center = { x: width / 2, y: height / 2 };
+        const radius = Math.max(150, Math.min(width, height) * 0.29);
+        const positions = new Map([[USER_ID, center]]);
+
+        ids.forEach((id, index) => {
+          const angle = -Math.PI / 2 + (Math.PI * 2 * index) / Math.max(ids.length, 1);
+          const ringOffset = ids.length > 9 ? (index % 3) * 42 : (index % 2) * 26;
+          positions.set(id, {
+            x: center.x + Math.cos(angle) * (radius + ringOffset),
+            y: center.y + Math.sin(angle) * (radius + ringOffset),
+          });
+        });
+
+        const links = ids.map((id) => {
+          const target = positions.get(id);
+          const active = selectedId === id || selectedId === USER_ID;
+          return `<line class="link ${active ? "active" : ""}" x1="${center.x}" y1="${center.y}" x2="${target.x}" y2="${target.y}"></line>`;
+        }).join("");
+
+        const userNode = nodeSvg(USER_ID, USER_NODE, center, true);
+        const personNodes = ids.map((id) => nodeSvg(id, people[id], positions.get(id), false)).join("");
+
+        graph.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        graph.innerHTML = `<g>${links}</g><g>${userNode}${personNodes}</g>`;
+
+        graph.querySelectorAll(".node-group").forEach((node) => {
+          node.addEventListener("click", () => selectNode(node.dataset.id));
+        });
+      }
+
+      function nodeSvg(id, person, pos, isUser) {
+        const name = isUser ? "You" : person.display_name || id;
+        const r = isUser ? 24 : nodeRadius(person);
+        const labelY = pos.y + r + 22;
+        const safeId = esc(id);
+        return `
+          <g class="node-group ${isUser ? "user-node" : ""} ${selectedId === id ? "selected" : ""}" data-id="${safeId}">
+            <circle class="node-ring" cx="${pos.x}" cy="${pos.y}" r="${r + 10}"></circle>
+            <circle class="node-core" cx="${pos.x}" cy="${pos.y}" r="${r}"></circle>
+            <circle class="node-hit" cx="${pos.x}" cy="${pos.y}" r="${r + 18}"></circle>
+            <text class="node-label" x="${pos.x}" y="${labelY}" text-anchor="middle">${esc(truncate(name, 22))}</text>
+          </g>`;
+      }
+
+      function nodeRadius(person) {
+        if (person.external_profile?.status === "found") return 17;
+        if (person.external_profile?.status === "searching") return 14;
+        return 13;
+      }
+
+      function selectNode(id) {
+        selectedId = id;
+        renderGraph(currentKg);
+
+        if (id === USER_ID) {
+          renderUserDetails();
+          return;
+        }
+
+        const person = currentKg.people?.[id];
+        if (!person) return;
+        renderPersonDetails(id, person);
+      }
+
+      function renderUserDetails() {
+        const peopleCount = Object.keys(currentKg.people || {}).length;
+        detailsTitle.textContent = "You";
+        detailsSubtitle.textContent = "graph center";
+        detailsBody.innerHTML = `
+          ${field("People linked", String(peopleCount))}
+        `;
+        details.classList.remove("hidden");
+      }
+
+      function renderPersonDetails(id, person) {
+        const profile = person.external_profile || {};
+        const topics = person.topics || [];
+        const roleLine = [profile.role, profile.company].filter(Boolean).join(" at ");
+        const talkSuggestions = Array.isArray(profile.talk_suggestions) ? profile.talk_suggestions : [];
+
+        detailsTitle.textContent = person.display_name || id;
+        detailsSubtitle.textContent = id;
+        detailsBody.innerHTML = `
+          ${profile.status ? field("LinkedIn search", profileStatus(profile)) : ""}
+          ${profile.headline ? field("Headline", profile.headline) : ""}
+          ${roleLine ? field("Work", roleLine) : ""}
+          ${profile.location ? field("Location", profile.location) : ""}
+          ${profile.summary ? field("Summary", profile.summary) : ""}
+          ${talkSuggestions.length ? section("Talk About", `<div class="value">${talkSuggestions.map((item) => `<div>• ${esc(item)}</div>`).join("")}</div>`) : ""}
+          ${profile.linkedin_url ? section("LinkedIn", `<a class="profile-link" href="${esc(profile.linkedin_url)}" target="_blank" rel="noreferrer">${esc(profile.linkedin_url)}</a>`) : ""}
+          ${person.relationship ? field("Relationship", person.relationship) : ""}
+          ${topics.length ? section("Topics", `<div class="tags">${topics.map((topic) => `<span class="tag">${esc(topic)}</span>`).join("")}</div>`) : ""}
+          ${person.notes ? field("Notes", person.notes) : ""}
+          ${field("First met", person.first_met || "-")}
+          ${field("Last seen", person.last_seen ? new Date(person.last_seen).toLocaleString() : "-")}
+          <div class="mini-actions">
+            <button class="btn btn-danger" type="button" onclick="deletePerson('${esc(id)}')">Delete person</button>
+          </div>
+        `;
+        details.classList.remove("hidden");
+      }
+
+      function profileStatus(profile) {
+        if (profile.status === "found") return `found (${profile.confidence || "unknown"} confidence)`;
+        if (profile.status === "searching") return "searching";
+        if (profile.status === "not_found") return "no confident match";
+        if (profile.status === "error") return "search unavailable";
+        return profile.status;
+      }
+
+      function field(label, value) {
+        return section(label, `<div class="value">${esc(value)}</div>`);
+      }
+
+      function section(label, body) {
+        return `<div class="section"><div class="label">${esc(label)}</div>${body}</div>`;
+      }
+
+      async function deletePerson(id) {
+        if (!confirm(`Delete ${id}?`)) return;
+        try {
+          const res = await fetch(`${API}/admin/person/${encodeURIComponent(id)}`, { method: "DELETE" });
+          if (!res.ok) throw new Error(await res.text());
+          setStatus("Deleted " + id);
+          if (selectedId === id) selectedId = USER_ID;
+          await load();
+        } catch (e) {
+          setStatus("Delete failed: " + e.message, true);
+        }
+      }
+
+      async function resetAll() {
+        if (!confirm("Reset all people?")) return;
+        try {
+          const res = await fetch(`${API}/admin/reset`, { method: "POST" });
+          if (!res.ok) throw new Error(await res.text());
+          selectedId = USER_ID;
+          setStatus("People reset");
+          await load();
+        } catch (e) {
+          setStatus("Reset failed: " + e.message, true);
+        }
+      }
+
+      function setStatus(msg, isErr = false) {
+        const el = document.getElementById("status");
+        el.textContent = msg;
+        el.className = "status " + (isErr ? "err" : "ok");
+        clearTimeout(el._timer);
+        el._timer = setTimeout(() => { el.textContent = ""; el.className = "status"; }, 3000);
+      }
+
+      function truncate(str, max) {
+        const value = String(str);
+        return value.length > max ? value.slice(0, max - 1) + "..." : value;
+      }
+
+      function esc(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      load();
+    </script>
+  </body>
+</html>

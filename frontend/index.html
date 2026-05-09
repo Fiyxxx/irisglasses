@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Iris — Smart Glasses Simulator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+  </head>
+  <body>
+    <div id="viewport">
+      <video id="webcam" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+    </div>
+
+    <div id="subtitles"></div>
+
+    <div id="toast"></div>
+
+    <div id="email-card" class="hidden">
+      <div class="email-card-accent"></div>
+      <div class="email-card-heading">Do you want to send an email?</div>
+      <div class="email-card-label">FOLLOW-UP DRAFT</div>
+      <div class="email-card-person" id="email-card-person"></div>
+      <div class="email-card-body">
+        <div class="email-card-subject-row">
+          <span class="email-card-subject-label">SUBJECT</span>
+          <span class="email-card-subject" id="email-card-subject"></span>
+        </div>
+        <div class="email-card-text" id="email-card-text"></div>
+      </div>
+      <div class="email-card-actions">
+        <button id="email-yes-btn" class="email-btn email-btn-yes">OPEN IN GMAIL</button>
+        <button id="email-no-btn" class="email-btn email-btn-no">DISMISS</button>
+      </div>
+    </div>
+
+    <div id="action-bar">
+      <button id="mute-btn" aria-label="Mute"></button>
+    </div>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
